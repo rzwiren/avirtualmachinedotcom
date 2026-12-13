@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Oulipo Forest · AVM</title>
+<script>
+  (() => {
+    try {
+      const key = "avm.wasm.repl.theme";
+      const stored = localStorage.getItem(key);
+      const prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = stored || (prefersDark ? "dark" : "light");
+    } catch (error) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  })();
+</script>
+<link rel="stylesheet" href="./notebook.css" />
+<style>
+  main {
+    width: min(74ch, 90%);
+    margin: 0 auto;
+    padding: 40px 0 calc(var(--hud-bottom-height) + 24px);
+  }
+  .sig {
+    letter-spacing: .045em;
+    text-transform: uppercase;
+    font: 38px/1.1 var(--display);
+    padding-bottom: 16px;
+  }
+  .out {
+    min-height: 68vh;
+    padding: 16px 0;
+    border-block: 1px solid var(--border);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .outText{ white-space: pre-wrap; }
+  .line{
+    opacity: .88;
+    animation: fadeIn .22s ease-out forwards;
+  }
+  @keyframes fadeIn{
+    from { opacity: .12; }
+    to { opacity: .88; }
+  }
+  .caret{
+    color: var(--muted);
+    margin-left: 1px;
+    display: inline-block;
+    vertical-align: baseline;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink{
+    50% { opacity: 0; }
+  }
+  .hud{
+    padding-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: .06em;
+    user-select: none;
+  }
+  .hud span{ font-variant-caps: all-small-caps; }
+  #debug{
+    display:none;
+    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--muted);
+  }
+</style>
+
+<body class="page-ouli">
+  <header class="sitebar">
+    <nav class="sitebar-inner" aria-label="Site navigation">
+      <a class="brand" href="./index.html" aria-label="AVM home">AVM</a>
+      <div class="site-links">
+        <a class="site-link" href="./repl.html">REPL</a>
+        <a class="site-link" href="./collatz.html">Collatz</a>
+        <a class="site-link" href="./jets.html">Rat2 AD</a>
+        <a class="site-link current" href="./ouli.html">Oulipo</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <div class="frame">
+      <div class="sig">Oulipo Forest</div>
+      <div id="out" class="out" aria-label="Typed output"><span id="outText" class="outText"></span><span id="caret" class="caret">|</span></div>
+      <div class="hud">
+        <div><span>r</span> restart</div>
+        <div><span>space</span> skip</div>
+      </div>
+      <pre id="debug"></pre>
+    </div>
+  </main>
+
+  <footer class="sitefoot">
+    <div class="foot-inner">
+      <div>An AVM experiment in constrained writing.</div>
+      <div>Restart with <strong>R</strong>, skip with <strong>Space</strong>.</div>
+    </div>
+  </footer>
+
+  <script type="module" src="./ouli.js?v=17"></script>
+</body>

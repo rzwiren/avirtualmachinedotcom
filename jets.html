@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Rat2 AD · AVM</title>
+<script>
+  (() => {
+    try {
+      const key = "avm.wasm.repl.theme";
+      const stored = localStorage.getItem(key);
+      const prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = stored || (prefersDark ? "dark" : "light");
+    } catch (error) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  })();
+</script>
+<link rel="stylesheet" href="./notebook.css" />
+
+<body class="page-jets">
+  <header class="sitebar">
+    <nav class="sitebar-inner" aria-label="Site navigation">
+      <a class="brand" href="./index.html" aria-label="AVM home">AVM</a>
+      <div class="site-links">
+        <a class="site-link" href="./repl.html">REPL</a>
+        <a class="site-link" href="./collatz.html">Collatz</a>
+        <a class="site-link current" href="./jets.html">Rat2 AD</a>
+        <a class="site-link" href="./ouli.html">Oulipo</a>
+      </div>
+      <div class="tool-actions" aria-label="AD controls">
+        <button id="run" class="primary" disabled>Run</button>
+        <button id="clear" type="button">Clear</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="workspace jet-workspace">
+    <section class="jet-grid" aria-label="Rat2 automatic differentiation workspace">
+      <div class="jet-pane source-pane">
+        <div class="jet-pane-head">
+          <h1>Rat2 AD</h1>
+          <span class="jet-faint">series / poly / der / peval</span>
+        </div>
+
+        <textarea id="source" class="jet-source" spellcheck="false" autocomplete="off" autocapitalize="off">x: series[0;0 1]
+((x-1/2)^4)+(x*x)+1/3</textarea>
+
+        <div class="jet-controls" aria-label="Chart inputs">
+          <label class="jet-field wide">
+            <span>target</span>
+            <input id="target" type="text" spellcheck="false" autocomplete="off" placeholder="last value" />
+          </label>
+
+          <label class="jet-field">
+            <span>min</span>
+            <input id="xmin" type="text" spellcheck="false" autocomplete="off" value="-3" />
+          </label>
+
+          <label class="jet-field">
+            <span>max</span>
+            <input id="xmax" type="text" spellcheck="false" autocomplete="off" value="3" />
+          </label>
+
+          <label class="jet-field">
+            <span>n</span>
+            <input id="steps" type="number" min="2" max="1000" step="1" value="161" />
+          </label>
+
+          <label class="jet-toggle">
+            <input id="derivatives" type="checkbox" checked />
+            <span>derivatives</span>
+          </label>
+
+          <label class="jet-toggle">
+            <input id="log-y" type="checkbox" />
+            <span>log scale</span>
+          </label>
+
+          <div id="depth" class="jet-seg" role="group" aria-label="Derivative depth">
+            <button type="button" data-depth="0">0</button>
+            <button type="button" data-depth="1">1</button>
+            <button type="button" data-depth="2">2</button>
+            <button type="button" data-depth="3" class="active" aria-pressed="true">3</button>
+          </div>
+        </div>
+
+        <pre id="output" class="jet-output" aria-live="polite"></pre>
+      </div>
+
+      <div class="jet-pane chart-pane">
+        <div class="jet-pane-head">
+          <h2>chart</h2>
+          <div class="jet-chart-meta">
+            <span id="chart-mode" class="jet-mode">formal</span>
+            <div id="legend" class="jet-legend" aria-label="Chart series"></div>
+          </div>
+        </div>
+        <div class="jet-canvas-wrap">
+          <canvas id="jet-chart" width="1200" height="560"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sitefoot">
+    <div class="foot-inner">
+      <div id="status" class="status-chip">Loading...</div>
+      <div class="site-note">Rat2-valued jets through the WASM runtime.</div>
+    </div>
+  </footer>
+
+  <script type="module" src="./jets.js"></script>
+</body>

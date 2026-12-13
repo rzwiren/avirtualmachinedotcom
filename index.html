@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>A Virtual Machine</title>
+<script>
+  (() => {
+    try {
+      const key = "avm.wasm.repl.theme";
+      const stored = localStorage.getItem(key);
+      const prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = stored || (prefersDark ? "dark" : "light");
+    } catch (error) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  })();
+</script>
+<link rel="stylesheet" href="./notebook.css" />
+
+<body class="page-home">
+  <aside class="jacket">
+    <a class="brand" href="./index.html" aria-label="AVM home">AVM</a>
+    <div class="cover">
+      <h1>A<br>Virtual<br>Machine</h1>
+      <p>Richard P. Zwiren Jr.</p>
+    </div>
+  </aside>
+
+  <main class="contents">
+    <header class="running-head">
+      <span>Array language experiments</span>
+      <button id="theme-home" type="button" aria-label="Switch between light and dark themes">Theme</button>
+    </header>
+
+    <nav aria-labelledby="contents-title">
+      <h2 id="contents-title">Contents</h2>
+      <a href="./repl.html">
+        <h3>Browser REPL</h3>
+        <p>Edit and run AVM expressions in a live notebook.</p>
+      </a>
+      <a href="./collatz.html">
+        <h3>Collatz Notebook</h3>
+        <p>Explore Collatz sequences, differences, and stopping times.</p>
+      </a>
+      <a href="./jets.html">
+        <h3>Rat2 AD</h3>
+        <p>Plot a function and its derivatives using automatic differentiation.</p>
+      </a>
+      <a href="./ouli.html">
+        <h3>Oulipo Forest</h3>
+        <p>Watch a story unfold under a set of writing constraints.</p>
+      </a>
+    </nav>
+
+    <footer>Inspired by Kenneth E. Iverson’s <a href="https://softwarepreservation.computerhistory.org/apl/book/APROGRAMMINGLANGUAGE.pdf">A Programming Language</a>&nbsp;(1962).</footer>
+  </main>
+
+  <script type="module">
+    import { toggleTheme } from "./avm.js";
+
+    document.getElementById("theme-home")?.addEventListener("click", () => {
+      toggleTheme();
+    });
+  </script>
+</body>

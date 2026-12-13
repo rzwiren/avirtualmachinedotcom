@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Notebook REPL · AVM</title>
+<script>
+  (() => {
+    try {
+      const key = "avm.wasm.repl.theme";
+      const stored = localStorage.getItem(key);
+      const prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = stored || (prefersDark ? "dark" : "light");
+    } catch (error) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  })();
+</script>
+<link rel="stylesheet" href="./notebook.css" />
+
+<body class="page-repl">
+  <header class="sitebar">
+    <nav class="sitebar-inner" aria-label="Site navigation">
+      <a class="brand" href="./index.html" aria-label="AVM home">AVM</a>
+      <div class="site-links">
+        <a class="site-link current" href="./repl.html">REPL</a>
+        <a class="site-link" href="./collatz.html">Collatz</a>
+        <a class="site-link" href="./jets.html">Rat2 AD</a>
+        <a class="site-link" href="./ouli.html">Oulipo</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <h1>The Browser REPL</h1>
+    <div id="doc" class="doc" contenteditable="true" spellcheck="false">
+      <div class="doc-line note">Tap a line and press Run, or use Ctrl+Enter. Select text to run just that selection.</div>
+      <div class="doc-line blank"><br></div>
+      <div class="doc-line code">"Hello world!"           // say hello!</div>
+
+      <h2 class="doc-line heading">Arrays and arithmetic</h2>
+      <div class="doc-line code">a:!10</div>
+      <div class="doc-line code">a+a</div>
+      <div class="doc-line code">+ &lt;- a                  // plus over a</div>
+      <div class="doc-line code">+ -&gt; a                  // plus scan a</div>
+      <div class="doc-line code">{[x] x+x}[21]</div>
+
+      <div class="doc-line blank"><br></div>
+      <div class="doc-line code">r:a/3                    // rationals</div>
+      <div class="doc-line code">5 {[x]x*x}q&gt; 1/2       // square 1/2 for 10 iterations and show partials</div>
+      <div class="doc-line code">3.14/1.618               // double</div>
+
+      <h2 class="doc-line heading">Each</h2>
+      <div class="doc-line code">names:("Joe";"Mike")</div>
+      <div class="doc-line code">"Hello, ",'&gt;names,&lt;'"!"     // '&gt; each-right, &lt;' each-left</div>
+      <div class="doc-line code">#'names                     // count each</div>
+      <div class="doc-line code">"foo",'"bar"</div>
+      <div class="doc-line code">-'d m:8 4#!32</div>
+
+      <h2 class="doc-line heading">Functions and dictionaries</h2>
+      <div class="doc-line code">sq:{[x] x*x}</div>
+      <div class="doc-line code">sq@!10</div>
+      <div class="doc-line code">{[f;x] f x}[sq;12]</div>
+
+      <div class="doc-line blank"><br></div>
+      <div class="doc-line code">d:{a:4;b:5;c:6;d:7}/2</div>
+      <div class="doc-line code">d.a,d[`b],(d@`c),d .,`d  // indexing</div>
+      <div class="doc-line code">{2:"asdf";9:"jkl"}       // any object can be a key</div>
+
+      <h2 class="doc-line heading">Scratch</h2>
+      <div class="doc-line note">add new lines, change existing ones, and rerun anything on screen</div>
+      <div class="doc-line code">help                   // run me!</div>
+    </div>
+  </main>
+
+  <footer class="repl-dock">
+    <div id="status" class="repl-status" role="status">Loading...</div>
+    <div class="repl-actions" role="group" aria-label="Notebook controls">
+      <button id="clear" type="button" aria-label="Clear output">Clear</button>
+      <button id="run" type="button" disabled>Run</button>
+    </div>
+  </footer>
+
+  <script type="module" src="./repl.js"></script>
+</body>
