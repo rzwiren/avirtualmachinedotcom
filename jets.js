@@ -1,7 +1,7 @@
 import { combineRuntimeOutput, createAvmRuntime } from "./avm.js";
 
 const colors = ["#4377d9", "#d87932", "#c94655", "#2d9b8f"];
-const names = ["f", "d1", "d2", "d3"];
+const names = ["f", "f′", "f″", "f‴"];
 
 const runBtn = document.getElementById("run");
 const clearBtn = document.getElementById("clear");
@@ -11,7 +11,6 @@ const targetEl = document.getElementById("target");
 const minEl = document.getElementById("xmin");
 const maxEl = document.getElementById("xmax");
 const stepsEl = document.getElementById("steps");
-const derivativesEl = document.getElementById("derivatives");
 const logYEl = document.getElementById("log-y");
 const outputEl = document.getElementById("output");
 const chartEl = document.getElementById("jet-chart");
@@ -25,7 +24,7 @@ let rerunPending = false;
 let rerunForceSource = false;
 let runtimePoisoned = false;
 let evaluatedSource = "";
-let depth = 3;
+let depth = 1;
 let sourceDirty = true;
 let liveTimer = 0;
 let outputBase = "";
@@ -90,13 +89,13 @@ function sourceLooksComplete(text) {
 
 function stepCount() {
   const parsed = Number.parseInt(stepsEl.value, 10);
-  if (!Number.isFinite(parsed)) return 161;
+  if (!Number.isFinite(parsed)) return Number(stepsEl.defaultValue);
   return Math.max(2, Math.min(1000, parsed));
 }
 
 function domainExpr() {
-  const lo = cleanScalar(minEl.value, "-3");
-  const hi = cleanScalar(maxEl.value, "3");
+  const lo = cleanScalar(minEl.value, minEl.defaultValue);
+  const hi = cleanScalar(maxEl.value, maxEl.defaultValue);
   const n = stepCount();
   const lf = `((${lo})+0.0)`;
   const hf = `((${hi})+0.0)`;
@@ -104,17 +103,13 @@ function domainExpr() {
 }
 
 function rationalPointExpr(index, count = stepCount()) {
-  const lo = cleanScalar(minEl.value, "-3");
-  const hi = cleanScalar(maxEl.value, "3");
+  const lo = cleanScalar(minEl.value, minEl.defaultValue);
+  const hi = cleanScalar(maxEl.value, maxEl.defaultValue);
   return `((${lo})+(((${hi})-(${lo}))*${index}/${count - 1}))`;
 }
 
 function targetExpr() {
   return cleanScalar(targetEl.value, "zzrv");
-}
-
-function seriesDepth() {
-  return derivativesEl.checked ? depth : 0;
 }
 
 function derExpr(base, order) {
@@ -171,7 +166,7 @@ function targetChartCode(expr = targetExpr()) {
 }
 
 function formalChartCode() {
-  const d = seriesDepth();
+  const d = depth;
   const rows = [`zzx:${domainExpr()}`];
   for (let i = 0; i <= d; i += 1) {
     rows.push(`zzs${i}:${derExpr("zzjy", i)} peval zzx`);
@@ -182,7 +177,7 @@ function formalChartCode() {
 }
 
 function sweepChartCode(start, end, freshTarget = false) {
-  const d = seriesDepth();
+  const d = depth;
   const n = stepCount();
   const rows = [freshTarget ? `zzjf:${sourceBlock(evaluatedSource)}` : "zzjf:zzjy"];
 
@@ -232,8 +227,8 @@ function cssVar(name, fallback) {
 }
 
 function chartDomain(maxLen) {
-  const lo = Number(cleanScalar(minEl.value, "0"));
-  const hi = Number(cleanScalar(maxEl.value, String(maxLen - 1)));
+  const lo = Number(cleanScalar(minEl.value, minEl.defaultValue));
+  const hi = Number(cleanScalar(maxEl.value, maxEl.defaultValue));
   if (Number.isFinite(lo) && Number.isFinite(hi) && lo !== hi) {
     return { min: lo, max: hi, label: true };
   }
@@ -618,7 +613,7 @@ function updateDepthButtons() {
 }
 
 function updateLegend(mode = "formal") {
-  const count = mode === "direct" ? 1 : seriesDepth() + 1;
+  const count = mode === "direct" ? 1 : depth + 1;
   legendEl.replaceChildren();
   for (let i = 0; i < count; i += 1) {
     const item = document.createElement("span");
@@ -638,7 +633,7 @@ function updateLegend(mode = "formal") {
 
 function updateMode(mode = "formal") {
   if (!modeEl) return;
-  modeEl.textContent = mode === "direct" ? "values" : mode;
+  modeEl.textContent = mode === "direct" ? "values" : mode === "formal" ? "series" : mode;
 }
 
 function isCallableQ(q) {
@@ -701,7 +696,7 @@ function evalSource() {
 }
 
 function updateSeriesText(mode) {
-  const count = mode === "direct" ? 1 : seriesDepth() + 1;
+  const count = mode === "direct" ? 1 : depth + 1;
   const lines = [];
   seriesText = "";
 
@@ -719,7 +714,7 @@ function updateSeriesText(mode) {
 }
 
 function updateSweepText() {
-  const count = seriesDepth() + 1;
+  const count = depth + 1;
   const lines = [`chart: sweep ${stepCount()} samples`];
   for (let i = 0; i < count; i += 1) {
     lines.push(`${names[i]}: sampled`);
@@ -733,7 +728,7 @@ function sweepErrorText(error) {
 
 function evalSweepSeries(freshTarget = false) {
   const n = stepCount();
-  const d = seriesDepth();
+  const d = depth;
   const rows = Array.from({ length: d + 1 }, () => []);
   const chunkSize = 32;
 
@@ -888,11 +883,32 @@ async function run(forceSource = false) {
   }
 }
 
+// Read the example's packed word from AVM before the editable program runs.
+function initWord() {
+  const buttons = document.querySelectorAll(".rat-choices button");
+  for (const button of buttons) {
+    const { q } = runtime.evalAvmQ(button.textContent);
+    const bits = BigInt.asUintN(64, runtime.q.atomBits(q));
+    const hex = bits.toString(16).padStart(16, "0").toUpperCase();
+    function showWord() {
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+      document.getElementById("exponent").textContent = hex.slice(0, 2);
+      document.getElementById("unit").textContent = hex.slice(2).match(/../g).join(" ");
+      document.getElementById("fraction").textContent = button.textContent;
+      document.getElementById("power").textContent = BigInt.asIntN(8, bits >> 56n);
+      document.getElementById("odd").textContent = button.dataset.unit;
+    }
+    button.addEventListener("click", showWord);
+    if (button.getAttribute("aria-pressed") === "true") showWord();
+  }
+}
+
 async function loadRuntime() {
   setReady(false);
   setStatus("Loading...");
   try {
     runtime = await createAvmRuntime();
+    initWord();
     setReady(true);
     setStatus("Ready");
     updateLegend("formal");
@@ -920,11 +936,6 @@ depthEl.addEventListener("click", (event) => {
   if (!button) return;
   depth = Number(button.dataset.depth);
   updateDepthButtons();
-  updateLegend("formal");
-  scheduleLive(40);
-});
-
-derivativesEl.addEventListener("change", () => {
   updateLegend("formal");
   scheduleLive(40);
 });

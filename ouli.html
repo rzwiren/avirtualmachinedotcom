@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Oulipo Forest · AVM</title>
+<title>OULIPO IN AVM</title>
 <script>
   (() => {
     try {
@@ -17,21 +17,13 @@
 </script>
 <link rel="stylesheet" href="./notebook.css" />
 <style>
-  main {
-    width: min(74ch, 90%);
-    margin: 0 auto;
-    padding: 40px 0 calc(var(--hud-bottom-height) + 24px);
-  }
-  .sig {
-    letter-spacing: .045em;
-    text-transform: uppercase;
-    font: 38px/1.1 var(--display);
-    padding-bottom: 16px;
+  .frame {
+    padding-bottom: calc(var(--hud-bottom-height) + 24px);
   }
   .out {
     min-height: 68vh;
-    padding: 16px 0;
-    border-block: 1px solid var(--border);
+    padding-bottom: 16px;
+    line-height: 1.4;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     hyphens: auto;
@@ -80,27 +72,22 @@
       <div class="site-links">
         <a class="site-link" href="./repl.html">REPL</a>
         <a class="site-link" href="./collatz.html">Collatz</a>
-        <a class="site-link" href="./jets.html">Rat2 AD</a>
+        <a class="site-link" href="./jets.html">Rat2</a>
         <a class="site-link current" href="./ouli.html">Oulipo</a>
       </div>
     </nav>
   </header>
 
-  <main>
+  <main class="workspace">
+    <h1>OULIPO IN AVM</h1>
     <div class="frame">
-      <div class="sig">Oulipo Forest</div>
       <div id="out" class="out" aria-label="Typed output"><span id="outText" class="outText"></span><span id="caret" class="caret">|</span></div>
-      <div class="hud">
-        <div><span>r</span> restart</div>
-        <div><span>space</span> skip</div>
-      </div>
-      <pre id="debug"></pre>
     </div>
   </main>
 
   <footer class="sitefoot">
     <div class="foot-inner">
-      <div>An AVM experiment in constrained writing.</div>
+      <div>credits: kelas, nsl</div>
       <div>Restart with <strong>R</strong>, skip with <strong>Space</strong>.</div>
     </div>
   </footer>
