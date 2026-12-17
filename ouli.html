@@ -17,26 +17,35 @@
 </script>
 <link rel="stylesheet" href="./notebook.css" />
 <style>
-  .frame {
-    padding-bottom: calc(var(--hud-bottom-height) + 24px);
+  .ouli-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
   }
   .out {
-    min-height: 68vh;
-    padding-bottom: 16px;
-    line-height: 1.4;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    hyphens: auto;
+    line-height: 1.4;
   }
-  .outText{ white-space: pre-wrap; }
-  .line{
-    opacity: .88;
-    animation: fadeIn .22s ease-out forwards;
+  .out,
+  .ouli-source pre {
+    max-height: 64vh;
+    overflow: auto;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    background: var(--panel);
   }
-  @keyframes fadeIn{
-    from { opacity: .12; }
-    to { opacity: .88; }
+  .out { min-height: 46vh; }
+  .ouli-source h2 {
+    margin: 0 0 8px;
+    font-size: 1.15rem;
   }
+  .ouli-source pre { font-size: 0.85rem; }
+  .ouli-source details { margin-top: 12px; }
+  .ouli-source summary { cursor: pointer; }
+  .ouli-source details pre { margin-top: 8px; }
   .caret{
     color: var(--muted);
     margin-left: 1px;
@@ -47,50 +56,92 @@
   @keyframes blink{
     50% { opacity: 0; }
   }
-  .hud{
-    padding-top: 12px;
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    color: var(--muted);
-    font-size: 12px;
-    letter-spacing: .06em;
-    user-select: none;
-  }
-  .hud span{ font-variant-caps: all-small-caps; }
-  #debug{
-    display:none;
-    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    color: var(--muted);
+  @media (max-width: 800px) {
+    .ouli-layout { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 
 <body class="page-ouli">
   <header class="sitebar">
     <nav class="sitebar-inner" aria-label="Site navigation">
-      <a class="brand" href="./index.html" aria-label="AVM home">AVM</a>
+      <a class="brand" href="/index.html" aria-label="AVM home">AVM</a>
       <div class="site-links">
-        <a class="site-link" href="./repl.html">REPL</a>
-        <a class="site-link" href="./collatz.html">Collatz</a>
-        <a class="site-link" href="./jets.html">Rat2</a>
-        <a class="site-link current" href="./ouli.html">Oulipo</a>
+        <a class="site-link" href="/repl.html">REPL</a>
+        <a class="site-link" href="/collatz.html">Collatz</a>
+        <a class="site-link" href="/rat2.html">Rat2</a>
+        <a class="site-link" href="/jets.html">Autodiff</a>
+        <a class="site-link current" href="/ouli.html">Oulipo</a>
       </div>
     </nav>
   </header>
 
   <main class="workspace">
     <h1>OULIPO IN AVM</h1>
-    <div class="frame">
-      <div id="out" class="out" aria-label="Typed output"><span id="outText" class="outText"></span><span id="caret" class="caret">|</span></div>
+    <div class="ouli-layout">
+      <div id="out" class="out" aria-label="Typed output" tabindex="0"><span id="outText"></span><span id="caret" class="caret" aria-hidden="true">|</span></div>
+      <section class="ouli-source" aria-labelledby="ouli-source-title">
+        <h2 id="ouli-source-title">Running Lang source</h2>
+        <pre tabindex="0"><code id="langCode"></code></pre>
+        <details>
+          <summary>JavaScript equivalent</summary>
+          <pre tabindex="0"><code>// Given the story as an array of lines and the same output elements.
+const output = document.createTextNode("");
+outText.append(output);
+const delayByCharacter = { " ": 10, "\n": 800 };
+let timer, text, chars, delays, position;
+
+function append(character) {
+  output.appendData(character);
+  out.scrollTop = out.scrollHeight;
+}
+
+function tick() {
+  const i = position++;
+  if (i === chars.length) {
+    caret.style.display = "none";
+    return;
+  }
+  append(chars[i]);
+  timer = setTimeout(tick, delays[i]);
+}
+
+function restart(randomize) {
+  clearTimeout(timer);
+  const start = randomize &amp;&amp; lines.length &gt; 1
+    ? 1 + Math.floor(Math.random() * (lines.length - 1)) : 0;
+  text = lines.slice(start).concat(lines.slice(0, start)).join("\n");
+  chars = Array.from(text);
+  delays = chars.map((character) =&gt; delayByCharacter[character] ?? 50);
+  position = 0;
+  output.data = "";
+  caret.style.display = "";
+  tick();
+}
+
+document.addEventListener("keydown", (event) =&gt; {
+  if (event.key === "r" || event.key === "R") {
+    event.preventDefault();
+    restart(true);
+  } else if (event.key === " " &amp;&amp; !event.target.closest("a, summary, pre")) {
+    event.preventDefault();
+    clearTimeout(timer);
+    output.data = "";
+    caret.style.display = "none";
+    append(text);
+  }
+});
+restart(false);</code></pre>
+        </details>
+      </section>
     </div>
   </main>
 
   <footer class="sitefoot">
     <div class="foot-inner">
       <div>credits: kelas, nsl</div>
-      <div>Restart with <strong>R</strong>, skip with <strong>Space</strong>.</div>
+      <div>Restart with <strong>R</strong>, skip with <strong>Space</strong>. <a href="./start.l">Lang source</a></div>
     </div>
   </footer>
 
-  <script type="module" src="./ouli.js?v=17"></script>
+  <script type="module" src="./ouli.js?v=18"></script>
 </body>

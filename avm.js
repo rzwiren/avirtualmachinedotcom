@@ -203,10 +203,11 @@ export async function createAvmRuntime({ wasmUrl = "./avm.wasm" } = {}) {
   }
 
   function writeUtf8(ptr, cap, text) {
-    if (!memoryRef || !ptr || !cap) return 0;
     const bytes = encoder.encode(text ?? "");
-    const n = Math.min(cap, bytes.length);
-    new Uint8Array(memoryRef.buffer, ptr, n).set(bytes.subarray(0, n));
+    if (memoryRef && ptr && cap) {
+      const n = Math.min(cap, bytes.length);
+      new Uint8Array(memoryRef.buffer, ptr, n).set(bytes.subarray(0, n));
+    }
     return bytes.length;
   }
 

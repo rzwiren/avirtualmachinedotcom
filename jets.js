@@ -1,12 +1,7 @@
-import { combineRuntimeOutput, createAvmRuntime } from "./avm.js";
+import { combineRuntimeOutput } from "./avm.js";
+import { bootNotebook } from "./notebook.js";
 
 const colors = ["#4377d9", "#d87932", "#c94655", "#2d9b8f"];
-const names = ["f", "f′", "f″", "f‴"];
-
-const runBtn = document.getElementById("run");
-const clearBtn = document.getElementById("clear");
-const statusEl = document.getElementById("status");
-const sourceEl = document.getElementById("source");
 const targetEl = document.getElementById("target");
 const minEl = document.getElementById("xmin");
 const maxEl = document.getElementById("xmax");
@@ -19,26 +14,9 @@ const legendEl = document.getElementById("legend");
 const modeEl = document.getElementById("chart-mode");
 
 let runtime = null;
-let running = false;
-let rerunPending = false;
-let rerunForceSource = false;
-let runtimePoisoned = false;
-let evaluatedSource = "";
 let depth = 1;
-let sourceDirty = true;
 let liveTimer = 0;
-let outputBase = "";
-let seriesText = "";
 let chartSeries = null;
-let lastValueText = "";
-
-function setStatus(text) {
-  statusEl.textContent = text;
-}
-
-function setReady(ready) {
-  runBtn.disabled = !ready;
-}
 
 function isErr(text) {
   return /(^|\n)err:/.test(String(text || ""));
@@ -48,43 +26,9 @@ function resultErr(result) {
   return isErr(result?.value) || isErr(result?.stderr);
 }
 
-function trimmed(text) {
-  return String(text || "").replace(/(?:\n)+$/, "");
-}
-
 function cleanScalar(value, fallback) {
   const text = String(value ?? "").trim();
   return text || fallback;
-}
-
-function sourceLooksComplete(text) {
-  let quote = false;
-  let escape = false;
-  const stack = [];
-  const pairs = { "}": "{", "]": "[", ")": "(" };
-
-  for (const ch of String(text || "")) {
-    if (quote) {
-      if (escape) {
-        escape = false;
-      } else if (ch === "\\") {
-        escape = true;
-      } else if (ch === "\"") {
-        quote = false;
-      }
-      continue;
-    }
-
-    if (ch === "\"") {
-      quote = true;
-    } else if (ch === "{" || ch === "[" || ch === "(") {
-      stack.push(ch);
-    } else if (ch === "}" || ch === "]" || ch === ")") {
-      if (stack.pop() !== pairs[ch]) return true;
-    }
-  }
-
-  return !quote && stack.length === 0;
 }
 
 function stepCount() {
@@ -93,110 +37,38 @@ function stepCount() {
   return Math.max(2, Math.min(1000, parsed));
 }
 
-function domainExpr() {
-  const lo = cleanScalar(minEl.value, minEl.defaultValue);
-  const hi = cleanScalar(maxEl.value, maxEl.defaultValue);
-  const n = stepCount();
-  const lf = `((${lo})+0.0)`;
-  const hf = `((${hi})+0.0)`;
-  return `(${lf}+((${hf}-${lf})*(!${n})/${n - 1}.0))`;
+// A decimal sample point must enter the series as a fraction.
+function bound(input) {
+  const text = cleanScalar(input.value, input.defaultValue);
+  const decimal = /^(-?\d*)\.(\d+)$/.exec(text);
+  return decimal ? `${decimal[1]}${decimal[2]}/1${"0".repeat(decimal[2].length)}` : text;
 }
 
-function rationalPointExpr(index, count = stepCount()) {
-  const lo = cleanScalar(minEl.value, minEl.defaultValue);
-  const hi = cleanScalar(maxEl.value, maxEl.defaultValue);
-  return `((${lo})+(((${hi})-(${lo}))*${index}/${count - 1}))`;
+function domainExpr(exact) {
+  const lo = bound(minEl);
+  const hi = bound(maxEl);
+  const n = stepCount();
+  return `((${lo})+(((${hi})-(${lo}))*(!${n})/${n - 1}${exact ? "" : ".0"}))`;
 }
 
 function targetExpr() {
-  return cleanScalar(targetEl.value, "zzrv");
+  return cleanScalar(targetEl.value, targetEl.defaultValue);
 }
 
-function derExpr(base, order) {
-  if (order === 0) return base;
-  return `(${Array.from({ length: order }, () => "der").join(" ")} ${base})`;
+function curveName(order) {
+  const target = targetExpr();
+  const name = /^[a-zA-Z_]\w*$/.test(target) ? target : "f";
+  return name + ["", "′", "″", "‴"][order];
 }
 
-function sourceBlock(source) {
-  return `[\n${source}\n]`;
-}
-
-function evalQ(code, poisonOnErr = true) {
-  try {
-    const result = runtime.evalAvmQ(code);
-    if (poisonOnErr && resultErr(result)) runtimePoisoned = true;
-    return result;
-  } catch (error) {
-    if (poisonOnErr) runtimePoisoned = true;
-    throw error;
-  }
-}
-
-async function resetRuntime() {
-  setStatus("Resetting...");
-  runtime = await createAvmRuntime();
-  runtimePoisoned = false;
-  evaluatedSource = "";
-  sourceDirty = true;
-}
-
-function targetIsDefault() {
-  const value = String(targetEl.value ?? "").trim();
-  return !value || value === "zzrv";
-}
-
-function escapeRegExp(text) {
-  return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function targetIsVisibleInSource() {
-  if (targetIsDefault()) return true;
-  const value = targetExpr();
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) return true;
-  const pattern = new RegExp(`(^|[^A-Za-z0-9_])${escapeRegExp(value)}(?=$|[^A-Za-z0-9_])`);
-  return pattern.test(sourceEl.value);
-}
-
-function activeTargetExpr() {
-  return targetIsVisibleInSource() ? targetExpr() : "zzrv";
-}
-
-function targetChartCode(expr = targetExpr()) {
-  return [`zzjy:${expr}`, "zzjy"].join("\n");
-}
-
+// Trace the derivatives once. Show their formulas and evaluate each over the grid.
 function formalChartCode() {
-  const d = depth;
-  const rows = [`zzx:${domainExpr()}`];
-  for (let i = 0; i <= d; i += 1) {
-    rows.push(`zzs${i}:${derExpr("zzjy", i)} peval zzx`);
-  }
-  const series = d === 0 ? "zzs0" : `(${Array.from({ length: d + 1 }, (_, i) => `zzs${i}`).join(";")})`;
-  rows.push(series);
-  return rows.join("\n");
+  return `{[v;t] d:${depth} der↬ v;show d;({[p;x]p peval x}↰)[d;t]}[${targetExpr()};${domainExpr(false)}]`;
 }
 
-function sweepChartCode(start, end, freshTarget = false) {
-  const d = depth;
-  const n = stepCount();
-  const rows = [freshTarget ? `zzjf:${sourceBlock(evaluatedSource)}` : "zzjf:zzjy"];
-
-  const chartRows = [];
-  for (let order = 0; order <= d; order += 1) {
-    const cells = [];
-    for (let i = start; i < end; i += 1) {
-      const y = `(series zzjf[series[0;((${rationalPointExpr(i, n)}),1/1)]])`;
-      cells.push(`(std ${derExpr(y, order)})`);
-    }
-    chartRows.push(cells.join(","));
-  }
-
-  rows.push(d === 0 ? chartRows[0] : `(${chartRows.join(";")})`);
-  return rows.join("\n");
-}
-
-function directChartCode() {
-  return "zzjy";
+// Each point gives a column containing the value and its successive derivatives.
+function sweepChartCode() {
+  return `({[g;x] std' ${depth} der↬ series g[x+X]}↱)[${targetExpr()};${domainExpr(true)}]`;
 }
 
 function clearChart() {
@@ -227,8 +99,10 @@ function cssVar(name, fallback) {
 }
 
 function chartDomain(maxLen) {
-  const lo = Number(cleanScalar(minEl.value, minEl.defaultValue));
-  const hi = Number(cleanScalar(maxEl.value, maxEl.defaultValue));
+  const [lo, hi] = [minEl, maxEl].map((input) => {
+    const [num, den = 1] = bound(input).split("/");
+    return Number(num) / Number(den);
+  });
   if (Number.isFinite(lo) && Number.isFinite(hi) && lo !== hi) {
     return { min: lo, max: hi, label: true };
   }
@@ -577,31 +451,8 @@ function drawChart(series) {
   }
 }
 
-function setOutput(text) {
-  outputEl.textContent = text || "";
-}
-
 function redrawChart() {
   if (chartSeries) drawChart(chartSeries);
-}
-
-function refreshOutput(note = "") {
-  const parts = [];
-  if (outputBase) parts.push(outputBase);
-  if (seriesText) parts.push(seriesText);
-  if (note) parts.push(note);
-  setOutput(parts.join("\n"));
-}
-
-function setChartNote(text) {
-  refreshOutput(text);
-}
-
-function appendOutput(text) {
-  if (!text) return;
-  outputEl.textContent = outputEl.textContent
-    ? `${outputEl.textContent}\n${text}`
-    : text;
 }
 
 function updateDepthButtons() {
@@ -624,7 +475,7 @@ function updateLegend(mode = "formal") {
     swatch.style.backgroundColor = colors[i % colors.length];
 
     const label = document.createElement("span");
-    label.textContent = mode === "direct" ? "y" : names[i];
+    label.textContent = mode === "direct" ? "y" : curveName(i);
 
     item.append(swatch, label);
     legendEl.appendChild(item);
@@ -639,297 +490,61 @@ function updateMode(mode = "formal") {
 function isCallableQ(q) {
   if (!q) return false;
   const tq = runtime.q.type(q);
-  return tq === 2 || tq === 4 || tq === 11 || tq === 12;
-}
-
-function looksCallableText(text) {
-  const value = trimmed(text);
-  return value.startsWith("{[") || value.startsWith("{[]");
-}
-
-function isCallableResult(result, text) {
-  if (looksCallableText(text)) return true;
-  try {
-    return isCallableQ(result.q);
-  } catch (error) {
-    return false;
-  }
+  return tq === 2 || tq === 4 || tq === 11 || tq === 12 || tq === 15;
 }
 
 function scheduleLive(delay = 180) {
-  if (!runtime) return;
   window.clearTimeout(liveTimer);
-  liveTimer = window.setTimeout(() => {
-    run(false);
-  }, delay);
+  liveTimer = window.setTimeout(renderChart, delay);
 }
 
-function markSourceDirty(delay = 360) {
-  sourceDirty = true;
-  scheduleLive(delay);
+// Read the result before another evaluation can reuse its temporary storage.
+function sample(source) {
+  const result = runtime.evalAvmQ(source);
+  if (resultErr(result)) throw new Error(combineRuntimeOutput(result));
+  const rows = runtime.q.series(result.q);
+  if (!rows?.[0]?.length) throw new Error("Cannot sample this function.");
+  return { rows, stdout: result.stdout };
 }
 
-function evalSource() {
-  const source = sourceEl.value;
-  if (!source.trim()) return false;
-
-  setStatus("Evaluating...");
-  const result = evalQ(`zzrv:${sourceBlock(source)}\nzzrv`);
-  seriesText = "";
-  lastValueText = "";
-
-  if (resultErr(result)) {
-    outputBase = combineRuntimeOutput(result);
-    refreshOutput();
-    clearChart();
-    updateLegend("direct");
-    setStatus("Eval error");
-    return false;
-  }
-
-  lastValueText = trimmed(result.value);
-  outputBase = [trimmed(result.stdout), trimmed(result.stderr)].filter(Boolean).join("\n");
-  refreshOutput();
-  sourceDirty = false;
-  evaluatedSource = source;
-  return true;
-}
-
-function updateSeriesText(mode) {
-  const count = mode === "direct" ? 1 : depth + 1;
-  const lines = [];
-  seriesText = "";
-
-  for (let i = 0; i < count; i += 1) {
-    const expr = mode === "direct" ? "zzjy" : derExpr("zzjy", i);
-    const result = evalQ(expr);
-    if (resultErr(result)) return false;
-    const text = combineRuntimeOutput(result);
-    if (!text) continue;
-    lines.push(`${mode === "direct" ? "y" : names[i]}: ${text}`);
-  }
-
-  seriesText = lines.join("\n");
-  return true;
-}
-
-function updateSweepText() {
-  const count = depth + 1;
-  const lines = [`chart: sweep ${stepCount()} samples`];
-  for (let i = 0; i < count; i += 1) {
-    lines.push(`${names[i]}: sampled`);
-  }
-  seriesText = lines.join("\n");
-}
-
-function sweepErrorText(error) {
-  return `err: ${error && error.message ? error.message : String(error)}`;
-}
-
-function evalSweepSeries(freshTarget = false) {
-  const n = stepCount();
-  const d = depth;
-  const rows = Array.from({ length: d + 1 }, () => []);
-  const chunkSize = 32;
-
-  try {
-    for (let start = 0; start < n; start += chunkSize) {
-      const end = Math.min(n, start + chunkSize);
-      const result = evalQ(sweepChartCode(start, end, freshTarget));
-      const text = combineRuntimeOutput(result);
-      if (resultErr(result)) return { series: null, text };
-
-      const chunk = runtime.q.series(result.q);
-      if (!chunk || chunk.length < rows.length) return { series: null, text: text || "not chartable" };
-
-      for (let i = 0; i < rows.length; i += 1) rows[i].push(...chunk[i]);
-    }
-  } catch (error) {
-    return { series: null, text: sweepErrorText(error) };
-  }
-
-  return { series: rows, text: "" };
-}
-
-function finishSweep(series) {
-  drawChart(series);
-  updateLegend("sweep");
-  updateMode("sweep");
-  updateSweepText();
-  setChartNote("");
-  setStatus("Ready");
-  return true;
-}
-
-function skipSweep(text) {
-  clearChart();
-  updateLegend("sweep");
-  updateMode("sweep");
-  seriesText = "";
-  setChartNote(`chart: ${text || "not chartable"}`);
-  setStatus("Chart skipped");
-  return false;
-}
-
+// Plot a notebook binding without re-running the user's definitions.
 function renderChart() {
-  setStatus("Charting...");
-
-  if (targetExpr() === "zzrv" && looksCallableText(lastValueText)) {
-    const sweep = evalSweepSeries(true);
-    return sweep.series ? finishSweep(sweep.series) : skipSweep(sweep.text);
-  }
-
-  const targetValue = activeTargetExpr();
-  const defaultTarget = targetValue === "zzrv";
-  const targetResult = evalQ(targetChartCode(targetValue), defaultTarget);
-  const target = combineRuntimeOutput(targetResult);
-  if (resultErr(targetResult)) {
-    clearChart();
-    updateLegend("formal");
-    updateMode("formal");
-    seriesText = "";
-    setChartNote(`chart: ${target || "target error"}`);
-    setStatus("Chart skipped");
-    return false;
-  }
-
-  if (isCallableResult(targetResult, target)) {
-    const sweep = evalSweepSeries(targetExpr() === "zzrv" && looksCallableText(target));
-    return sweep.series ? finishSweep(sweep.series) : skipSweep(sweep.text);
-  }
-
-  const formalResult = evalQ(formalChartCode());
-  const formal = combineRuntimeOutput(formalResult);
-  if (!resultErr(formalResult)) {
-    const series = runtime.q.series(formalResult.q);
-    if (series) {
-      drawChart(series);
-      updateLegend("formal");
-      updateMode("formal");
-      updateSeriesText("formal");
-      setChartNote("");
-      setStatus("Ready");
-      return true;
-    }
-  }
-
-  const sweep = evalSweepSeries();
-  if (sweep.series) return finishSweep(sweep.series);
-
-  const directResult = evalQ(directChartCode());
-  const direct = combineRuntimeOutput(directResult);
-  if (!resultErr(directResult)) {
-    const series = runtime.q.series(directResult.q);
-    if (series) {
-      drawChart(series);
-      updateLegend("direct");
-      updateMode("direct");
-      updateSeriesText("direct");
-      setChartNote("");
-      setStatus("Ready");
-      return true;
-    }
-  }
-
-  clearChart();
-  updateLegend("formal");
-  updateMode("formal");
-  seriesText = "";
-  if (resultErr(formalResult) || sweep.text || resultErr(directResult)) {
-    setChartNote(`chart: ${formal || sweep.text || direct || "not chartable"}`);
-  } else {
-    setChartNote("chart: not chartable");
-  }
-  setStatus("Chart skipped");
-  return false;
-}
-
-async function run(forceSource = false) {
-  if (!runtime) return;
-  if (running) {
-    rerunPending = true;
-    rerunForceSource = rerunForceSource || forceSource;
-    return;
-  }
-  if (!sourceEl.value.trim()) return;
-  if ((forceSource || sourceDirty) && !sourceLooksComplete(sourceEl.value)) {
-    setStatus("Editing...");
-    return;
-  }
-
-  running = true;
-  setReady(false);
+  if (!runtime || !chartEl.isConnected) return;
   window.clearTimeout(liveTimer);
-
   try {
-    if ((forceSource || sourceDirty) && evaluatedSource) await resetRuntime();
-    if (runtimePoisoned) await resetRuntime();
-    if ((forceSource || sourceDirty) && !evalSource()) return;
-    renderChart();
+    const target = targetExpr();
+    const result = runtime.evalAvmQ(target);
+    if (resultErr(result)) throw new Error(combineRuntimeOutput(result));
+    let mode, rows, text;
+    if (isCallableQ(result.q)) {
+      mode = "sweep";
+      const { rows: points } = sample(sweepChartCode());
+      rows = Array.from({ length: depth + 1 }, (_, i) => points.map((point) => point[i]));
+      text = `Sampled ${stepCount()} points`;
+    } else if ([3, 4].includes(runtime.q.dkind(result.q))) {
+      // Polynomial and series domains support formal differentiation.
+      mode = "formal";
+      const chart = sample(formalChartCode());
+      rows = chart.rows;
+      text = chart.stdout.trim().split(/\n+/).slice(-rows.length)
+        .map((line, i) => `${curveName(i)} = ${line}`).join("\n");
+    } else {
+      mode = "direct";
+      rows = runtime.q.series(result.q);
+      text = result.value;
+    }
+    if (!rows?.[0]?.length) throw new Error("Choose a series, function or numeric vector.");
+    drawChart(rows);
+    updateLegend(mode);
+    updateMode(mode);
+    outputEl.textContent = text;
   } catch (error) {
-    console.error(error);
     clearChart();
-    setChartNote(`err: ${error && error.message ? error.message : String(error)}`);
-    setStatus("Runtime error");
-  } finally {
-    running = false;
-    setReady(!!runtime);
-    if (rerunPending) {
-      const force = rerunForceSource;
-      rerunPending = false;
-      rerunForceSource = false;
-      window.setTimeout(() => run(force), 0);
-    }
+    legendEl.replaceChildren();
+    modeEl.textContent = "";
+    outputEl.textContent = `Plot: ${error.message}`;
   }
 }
-
-// Read the example's packed word from AVM before the editable program runs.
-function initWord() {
-  const buttons = document.querySelectorAll(".rat-choices button");
-  for (const button of buttons) {
-    const { q } = runtime.evalAvmQ(button.textContent);
-    const bits = BigInt.asUintN(64, runtime.q.atomBits(q));
-    const hex = bits.toString(16).padStart(16, "0").toUpperCase();
-    function showWord() {
-      for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
-      document.getElementById("exponent").textContent = hex.slice(0, 2);
-      document.getElementById("unit").textContent = hex.slice(2).match(/../g).join(" ");
-      document.getElementById("fraction").textContent = button.textContent;
-      document.getElementById("power").textContent = BigInt.asIntN(8, bits >> 56n);
-      document.getElementById("odd").textContent = button.dataset.unit;
-    }
-    button.addEventListener("click", showWord);
-    if (button.getAttribute("aria-pressed") === "true") showWord();
-  }
-}
-
-async function loadRuntime() {
-  setReady(false);
-  setStatus("Loading...");
-  try {
-    runtime = await createAvmRuntime();
-    initWord();
-    setReady(true);
-    setStatus("Ready");
-    updateLegend("formal");
-    run(true);
-  } catch (error) {
-    console.error(error);
-    runtime = null;
-    setReady(false);
-    setStatus("Failed to load WASM");
-  }
-}
-
-runBtn.addEventListener("click", () => {
-  sourceDirty = true;
-  run(true);
-});
-
-clearBtn.addEventListener("click", () => {
-  setOutput("");
-  clearChart();
-});
 
 depthEl.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-depth]");
@@ -944,44 +559,27 @@ logYEl.addEventListener("change", () => {
   redrawChart();
 });
 
-sourceEl.addEventListener("input", () => {
-  markSourceDirty();
-});
-
-sourceEl.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    sourceDirty = true;
-    run(true);
-  }
-});
-
-targetEl.addEventListener("input", () => {
-  scheduleLive();
-});
-
-minEl.addEventListener("input", () => {
-  scheduleLive();
-});
-
-maxEl.addEventListener("input", () => {
-  scheduleLive();
-});
-
-stepsEl.addEventListener("input", () => {
-  scheduleLive();
-});
+for (const input of [targetEl, minEl, maxEl, stepsEl]) {
+  input.addEventListener("input", () => scheduleLive());
+}
 
 stepsEl.addEventListener("change", () => {
   stepsEl.value = String(stepCount());
   scheduleLive(40);
 });
 
-window.addEventListener("resize", () => {
-  window.clearTimeout(liveTimer);
-  liveTimer = window.setTimeout(redrawChart, 80);
-});
+window.addEventListener("resize", redrawChart);
 
-updateDepthButtons();
-updateLegend("formal");
-loadRuntime();
+bootNotebook({
+  onReady(avm) {
+    runtime = avm;
+    for (const line of document.querySelectorAll("#doc [data-initial]")) {
+      runtime.evalAvm(line.textContent);
+    }
+    updateDepthButtons();
+    renderChart();
+  },
+  onRun(source, result) {
+    if (source.includes(":") && !resultErr(result)) renderChart();
+  },
+});

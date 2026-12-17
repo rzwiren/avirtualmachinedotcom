@@ -20,7 +20,7 @@ function isRunnableBlock(node) {
   return !!node && node.nodeType === Node.ELEMENT_NODE && node.matches(".doc-line, .doc-output");
 }
 
-export function bootNotebook() {
+export function bootNotebook({ onReady, onRun } = {}) {
   const docEl = document.getElementById("doc");
   const runBtn = document.getElementById("run");
   const clearBtn = document.getElementById("clear");
@@ -107,10 +107,8 @@ export function bootNotebook() {
         prepareOutput(element);
         continue;
       }
-      if (element.matches(".canvas-wrap")) {
-        element.contentEditable = "false";
-        continue;
-      }
+      // Leave embedded figures and their controls intact when normalizing edits.
+      if (element.contentEditable === "false") continue;
       if (element.tagName === "BR") {
         element.replaceWith(makeLine(""));
         continue;
@@ -131,6 +129,26 @@ export function bootNotebook() {
     return isRunnableBlock(block) ? block : null;
   }
 
+  // A selected line break can end at the start of the next block, even
+  // inside its first inline element. Only count that block if it contributed text.
+  function lastSelectedBlock(range) {
+    const end = getBlock(range.endContainer);
+    if (end) {
+      if (end.contains(range.startContainer)) return end;
+      const prefix = range.cloneRange();
+      prefix.setStart(end, 0);
+      if (prefix.toString()) return end;
+    }
+
+    let block = range.endContainer === docEl
+      ? docEl.childNodes[range.endOffset - 1]
+      : end?.previousElementSibling;
+    while (block && !isBlock(block)) block = block.previousElementSibling;
+    // Keep the new output outside the live selection on subsequent runs.
+    if (block) range.setEndAfter(block);
+    return block || getBlock(range.startContainer);
+  }
+
   function captureAction() {
     normalizeDocStructure();
 
@@ -143,10 +161,7 @@ export function bootNotebook() {
 
     if (!selection.isCollapsed) {
       const source = selection.toString();
-      const anchor =
-        getBlock(range.endContainer) ||
-        getBlock(range.commonAncestorContainer) ||
-        getCurrentBlock(range.startContainer);
+      const anchor = lastSelectedBlock(range);
       if (!anchor) return null;
       return { source, anchor };
     }
@@ -186,6 +201,7 @@ export function bootNotebook() {
       const result = runtime.evalAvm(nextAction.source);
       const output = combineRuntimeOutput(result);
       const outputNode = appendOutput(nextAction.anchor, output);
+      onRun?.(nextAction.source, result);
       setStatus("Ready");
       if (outputNode) outputNode.scrollIntoView({ block: "nearest" });
     } catch (error) {
@@ -203,6 +219,7 @@ export function bootNotebook() {
     try {
       runtime = await createAvmRuntime();
       normalizeDocStructure();
+      onReady?.(runtime);
       setStatus("Ready");
       setReady(true);
     } catch (error) {
@@ -224,7 +241,7 @@ export function bootNotebook() {
 
   clearBtn.addEventListener("pointerdown", (event) => event.preventDefault());
   clearBtn.addEventListener("click", () => {
-    docEl.querySelectorAll(".doc-output").forEach((node) => node.remove());
+    docEl.querySelectorAll(".doc-output:not([data-static])").forEach((node) => node.remove());
   });
 
   // Preserve the page position when a physical or on-screen keyboard inserts a line break.

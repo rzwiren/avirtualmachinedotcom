@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Rat2 · AVM</title>
+<script>
+  (() => {
+    try {
+      const key = "avm.wasm.repl.theme";
+      const stored = localStorage.getItem(key);
+      const prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = stored || (prefersDark ? "dark" : "light");
+    } catch (error) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  })();
+</script>
+<link rel="stylesheet" href="./notebook.css" />
+
+<body class="page-rat2">
+  <header class="sitebar">
+    <nav class="sitebar-inner" aria-label="Site navigation">
+      <a class="brand" href="./index.html" aria-label="AVM home">AVM</a>
+      <div class="site-links">
+        <a class="site-link" href="./repl.html">REPL</a>
+        <a class="site-link" href="./collatz.html">Collatz</a>
+        <a class="site-link current" href="./rat2.html">Rat2</a>
+        <a class="site-link" href="./jets.html">Autodiff</a>
+        <a class="site-link" href="./ouli.html">Oulipo</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <h1>Rat2 in AVM</h1>
+    <div id="doc" class="doc guide" contenteditable="true" spellcheck="false">
+      <p class="doc-line">Divide two integers in AVM and you get a <strong>Rat2</strong>. AVM uses integer arithmetic to work with these fractions. One of them comes closer to π than the nearest 64-bit floating-point number.</p>
+      <p class="doc-line">Start with a third. Its decimal expansion goes on forever, but AVM can work with the fraction directly.</p>
+      <p class="doc-line note">Edit a line and press <strong>Run</strong> or <strong>Ctrl+Enter</strong>. Select text to run just that selection.</p>
+      <div class="doc-line code">1/3 + 1/6</div>
+      <div class="doc-line code">3 * 1/3</div>
+
+      <h2 class="doc-line heading">Inside 64 bits</h2>
+      <p class="doc-line">Every finite, nonzero Rat2 has the form <span class="rat-math">2<sup><i>s</i></sup> × <i>u</i></span>. Factor the twos out of 12 and you get <span class="rat-math">2² × 3</span>. Move those twos into the denominator and you get <span class="rat-math">3/4 = 2⁻² × 3</span>. The part left over, <i>u</i>, has an odd numerator and an odd denominator.</p>
+      <p class="doc-line">AVM uses 8 bits for the signed exponent <i>s</i> and 56 bits for the unit <i>u</i>. Choose a fraction to see all 64 bits, grouped into bytes.</p>
+      <figure class="rat-word" contenteditable="false">
+        <div class="rat-choices" role="group" aria-label="Choose a Rat2 value">
+          <button type="button" aria-pressed="true" data-unit="3">12/1</button>
+          <button type="button" aria-pressed="false" data-unit="3">3/4</button>
+          <button type="button" aria-pressed="false" data-unit="1/3">1/3</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <div class="rat-bits">
+            <span><i>s</i> · 8 bits</span><span><i>u</i> · 56 bits</span>
+            <code id="exponent">00000010</code><code id="unit">00000000 00000000 00000000 00000000 00000000 00000000 00000011</code>
+          </div>
+          <figcaption class="rat-math"><span id="fraction">12/1</span> = 2<sup id="power">2</sup> × <span id="odd">3</span></figcaption>
+        </div>
+      </figure>
+      <p class="doc-line">Now choose <code>1/3</code>. The last byte, <code>10101011</code>, is 171 in decimal. Multiply by 3 and you get <span class="rat-math">513 = 2 × 256 + 1</span>. Keep just the last byte and you have 1. The same trick works across all 56 bits.</p>
+      <p class="doc-line">That’s the <em>2-adic</em> idea behind Rat2. To divide by 3, AVM multiplies by the integer pattern for <code>1/3</code> and keeps the low 56 bits.</p>
+
+      <h2 class="doc-line heading">Approximating pi</h2>
+      <p class="doc-line">Rat2 can store the fraction <code>245850922/78256779</code>. Compare its distance from π with that of the nearest 64-bit floating-point number.</p>
+      <div class="doc-line code">245850922/78256779</div>
+      <div class="doc-line code">(245850922/78256779) * 78256779</div>
+      <p class="doc-line">Multiplying by the denominator recovers the numerator. The fraction is about 7.82 × 10⁻¹⁷ away from π. The nearest double is about 1.22 × 10⁻¹⁶ away.</p>
+      <p class="doc-line">For π, the fraction’s error is about 36% smaller. Both types have finite precision, and which one gets closer depends on the number.</p>
+    </div>
+  </main>
+
+  <footer class="repl-dock">
+    <div id="status" class="repl-status" role="status">Loading...</div>
+    <div class="repl-actions" role="group" aria-label="Notebook controls">
+      <button id="clear" type="button" aria-label="Clear output">Clear</button>
+      <button id="run" type="button" disabled>Run</button>
+    </div>
+  </footer>
+
+  <script type="module" src="./rat2.js"></script>
+</body>

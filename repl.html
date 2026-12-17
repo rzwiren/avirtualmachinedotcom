@@ -24,44 +24,80 @@
       <div class="site-links">
         <a class="site-link current" href="./repl.html">REPL</a>
         <a class="site-link" href="./collatz.html">Collatz</a>
-        <a class="site-link" href="./jets.html">Rat2</a>
+        <a class="site-link" href="./rat2.html">Rat2</a>
+        <a class="site-link" href="./jets.html">Autodiff</a>
         <a class="site-link" href="./ouli.html">Oulipo</a>
       </div>
     </nav>
   </header>
 
   <main class="workspace">
-    <h1>The Browser REPL</h1>
+    <h1>Introduction to AVM</h1>
     <div id="doc" class="doc" contenteditable="true" spellcheck="false">
       <div class="doc-line note">Tap a line and press Run, or use Ctrl+Enter. Select text to run just that selection.</div>
       <div class="doc-line blank"><br></div>
-      <div class="doc-line code">"Hello world!"           // say hello!</div>
-
-      <h2 class="doc-line heading">Arrays and arithmetic</h2>
-      <div class="doc-line code">a:!10</div>
-      <div class="doc-line code">a+a</div>
-      <div class="doc-line code">+ &lt;- a                  // plus over a</div>
-      <div class="doc-line code">+ -&gt; a                  // plus scan a</div>
-      <div class="doc-line code">{[x] x+x}[21]</div>
-
+      <div class="doc-line code">"Hello world!"</div>
+      <div class="doc-output" data-static>"Hello world!"</div>
+      <div class="doc-line code">1+1 2 3</div>
+      <div class="doc-output" data-static>2 3 4</div>
       <div class="doc-line blank"><br></div>
-      <div class="doc-line code">r:a/3                    // rationals</div>
-      <div class="doc-line code">5 {[x]x*x}q&gt; 1/2       // square 1/2 for 10 iterations and show partials</div>
-      <div class="doc-line code">3.14/1.618               // double</div>
 
-      <h2 class="doc-line heading">Each</h2>
-      <div class="doc-line code">names:("Joe";"Mike")</div>
-      <div class="doc-line code">"Hello, ",'&gt;names,&lt;'"!"     // '&gt; each-right, &lt;' each-left</div>
-      <div class="doc-line code">#'names                     // count each</div>
-      <div class="doc-line code">"foo",'"bar"</div>
-      <div class="doc-line code">-'d m:8 4#!32</div>
+      <div class="doc-line code">a:!10                        // run me! </div>
+      <div class="doc-line code">l:(5*a;a+a)</div>
+      <div class="doc-line code">+ ← l                       // plus over </div>
+      <div class="doc-line code">+ →' l                      // plus scan each</div>
+      <div class="doc-line code">a[1]                        // indexing</div>
+      <div class="doc-line blank"><br></div>
+      
+      <div class="doc-line code">d:{a:4;b:5}                 // dictionaries</div>
+      <div class="doc-line code">d.a,d[`b]                   // indexing </div>
+      <div class="doc-line code">d+l                         </div>
+      <div class="doc-line blank"><br></div>
 
-      <h2 class="doc-line heading">Functions and dictionaries</h2>
+      <div class="doc-line code">f:{[x] x+x}                 // functions</div>
+      <div class="doc-line code">f[21]</div>
+
+      <h2 class="doc-line heading">Nouns</h2>
+      <div class="doc-line code">a:!10                       // integers</div>
+      <div class="doc-line code">r:a/3                       // rationals</div>
+      <div class="doc-line code">3.14/1.618                  // double</div>
+      <div class="doc-line code">"a","bcd"                   // char,charvec</div>
+      <div class="doc-line code">`f,`f`g`h                   // sym,symvec</div>
+      
+      
+      <h2 class="doc-line heading">Verbs</h2>
+      <div class="doc-line code"></div>
+      <div class="doc-line blank"><br></div>
+      
+
+      <h2 class="doc-line heading">Adverbs</h2>
+      <div class="doc-line note">Adverbs modify verbs and are the replacement for scalar loops like for,while,do..while. Adverbs can be spelled with a digraph or with a unicode character.</div>
+      <div class="doc-line note"><i>Mapping</i></div>
+      <div class="doc-line code">names:("Joe";"Mike"); hello:"Hello "</div>
+      <div class="doc-line code">#'names                      // count each</div>
+      <div class="doc-line code">"foo",'"bar"                 // zip</div>
+      <div class="doc-line code">hello ,↱ names ,↰ "!"        // ↱'&gt; each-right, ↰ &lt;' each-left</div>
+      <div class="doc-line blank"><br></div>
+      
+      
+      <div class="doc-line note"><i>Over and Scan</i></div>
+
+      <div class="doc-line note"><i>Iteration</i></div>
+      <div class="doc-line code">5 {[x]x*x}↫ 1/2              // ↫ &lt; square 1/2 for 5 iterations</div>
+      <div class="doc-line code">5 {[x]x*x}↬ 1/2              // ↬ q&gt; square 1/2 for 5 iterations, showing partials</div>
+      <div class="doc-line code">{[x] 1+2*x}↺ 1/2              // ↺ &lt;o orbits until convergence</div>
+      <div class="doc-line code">{[x] 1+2*x}↻ 1/2             // ↻ o&gt; orbits until convergence, showing partials</div>
+
+      <div class="doc-line note"><i>Deltas</i></div>
+      <div class="doc-line code">-δ 0 2 5 1                   // δ 'd deltas</div>
+      <div class="doc-line blank"><br></div>
+
+      <h2 class="doc-line heading">Functions</h2>
       <div class="doc-line code">sq:{[x] x*x}</div>
       <div class="doc-line code">sq@!10</div>
       <div class="doc-line code">{[f;x] f x}[sq;12]</div>
 
-      <div class="doc-line blank"><br></div>
+      <h2 class="doc-line heading">Dictionaries</h2>
       <div class="doc-line code">d:{a:4;b:5;c:6;d:7}/2</div>
       <div class="doc-line code">d.a,d[`b],(d@`c),d .,`d  // indexing</div>
       <div class="doc-line code">{2:"asdf";9:"jkl"}       // any object can be a key</div>

@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Rat2 and automatic differentiation · AVM</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Automatic differentiation · AVM</title>
 <script>
   (() => {
     try {
@@ -24,79 +24,45 @@
       <div class="site-links">
         <a class="site-link" href="./repl.html">REPL</a>
         <a class="site-link" href="./collatz.html">Collatz</a>
-        <a class="site-link current" href="./jets.html">Rat2</a>
+        <a class="site-link" href="./rat2.html">Rat2</a>
+        <a class="site-link current" href="./jets.html">Autodiff</a>
         <a class="site-link" href="./ouli.html">Oulipo</a>
       </div>
     </nav>
   </header>
 
   <main class="workspace">
-    <h1>Rat2 in AVM</h1>
-    <article class="doc rat-guide">
-      <p>Divide two integers in AVM and you get a <strong>Rat2</strong>. This type can store a closer approximation to π than a double can, and it runs on integer rails.</p>
-      <p>Start with a third. Its decimal expansion goes on forever, but AVM can work with the fraction directly.</p>
-      <pre>1/3 + 1/6      <samp>→  1/2</samp>
-3 * 1/3        <samp>→  1/1</samp></pre>
+    <h1>Automatic differentiation</h1>
+    <div id="doc" class="doc guide" contenteditable="true" spellcheck="false">
+      <p class="doc-line">Where does a parabola stop falling and start rising? We can find the answer by running the same function with two different inputs. Give it a number to get a height. Give it <code>X</code> to get the whole polynomial.</p>
+      <p class="doc-line note">Edit a line and press <strong>Run</strong> or <strong>Ctrl+Enter</strong>. The function <code>f</code> is already defined so you can start anywhere.</p>
+      <div class="doc-line code" data-initial>f:{[x](x-1/3)^2}</div>
+      <div class="doc-line code">f 1</div>
+      <div class="doc-line code">f X</div>
+      <p class="doc-line">Lowercase <code>x</code> is the argument of <code>f</code>. Capital <code>X</code> and <code>𝑥</code> both mean <code>series[0;0 1]</code>, the series with a single term of degree one. Squaring <code>X-1/3</code> expands the polynomial. You can run the printed result again.</p>
 
-      <h2 class="doc-line heading">Inside 64 bits</h2>
-      <p>Every finite, nonzero Rat2 has the form <span class="rat-math">2<sup><i>s</i></sup> × <i>u</i></span>. Factor the twos out of 12 and you get <span class="rat-math">2² × 3</span>. Move those twos into the denominator and you get <span class="rat-math">3/4 = 2⁻² × 3</span>. The part left over, <i>u</i>, has an odd numerator and an odd denominator.</p>
-      <p>AVM uses 8 bits for the signed exponent <i>s</i> and 56 bits for the unit <i>u</i>. Choose a fraction to see its eight bytes in hexadecimal.</p>
-      <figure class="rat-word">
-        <div class="rat-choices" role="group" aria-label="Choose a Rat2 value">
-          <button type="button" aria-pressed="true" data-unit="3">12/1</button>
-          <button type="button" aria-pressed="false" data-unit="3">3/4</button>
-          <button type="button" aria-pressed="false" data-unit="1/3">1/3</button>
-        </div>
-        <div aria-live="polite" aria-atomic="true">
-          <div class="rat-bits">
-            <span><i>s</i> · 8 bits</span><span><i>u</i> · 56 bits</span>
-            <code id="exponent">02</code><code id="unit">00 00 00 00 00 00 03</code>
-          </div>
-          <figcaption class="rat-math"><span id="fraction">12/1</span> = 2<sup id="power">2</sup> × <span id="odd">3</span></figcaption>
-        </div>
-      </figure>
-      <p>Now choose <code>1/3</code>. The last byte, <code>AB</code>, is 171 in decimal. Multiply by 3 and you get <span class="rat-math">513 = 2 × 256 + 1</span>. Keep just the last byte and you have 1. The same trick works across all 56 bits.</p>
-      <p>That’s the <em>2-adic</em> idea behind Rat2. To divide by 3, AVM multiplies by the integer pattern for <code>1/3</code> and keeps the low 56 bits.</p>
-
-      <h2 class="doc-line heading">Approximating pi</h2>
-      <p>Rat2 can store the fraction <code>245850922/78256779</code>. Compare its distance from π with that of the nearest 64-bit floating-point number.</p>
-      <pre>Rat2 fraction    <samp>7.82 × 10⁻¹⁷</samp>
-Nearest double   <samp>1.22 × 10⁻¹⁶</samp></pre>
-      <p>For π, the fraction’s error is about 36% smaller. Both types have finite precision, and which one gets closer depends on the number.</p>
-
-      <h2 class="doc-line heading">From fractions to series</h2>
-      <p>The <code>series</code> verb builds a power series from Rat2 coefficients. The number before the semicolon is the starting power of <i>x</i>. The coefficients after it belong to successive powers. So <code>series[0;0 1]</code> means <span class="rat-math">0 + 1<i>x</i></span>, or simply <i>x</i>.</p>
-      <pre>x: series[0;0 1]
-f: (x-1/3)^2
-<samp>→  series[0;1/9 -2/3 1/1]</samp></pre>
-      <p>Read the result from left to right. The constant is 1/9, the coefficient of <i>x</i> is −2/3, and the coefficient of <i>x</i>² is 1. AVM expanded the square for us.</p>
-
-      <h2 class="doc-line heading" id="ad">Automatic differentiation</h2>
-      <p>The <code>der</code> verb takes the derivative of a series. Each term moves down one power and its coefficient is multiplied by the old power. The constant drops out.</p>
-      <pre>der f       <samp>→ series[0;-2/3 2/1]</samp>
-der der f   <samp>→ series[0;2/1]</samp></pre>
-      <p>AVM applies <code>der</code> to the series your program produces. It can compute the slope before plotting a single point. Here <i>f</i>′(<i>x</i>) = 2<i>x</i> − 2/3. At <i>x</i> = 1/3 the blue curve reaches its minimum and the orange line crosses zero.</p>
-      <p>Change <code>1/3</code> to <code>1</code> in the editor. Where do those two points move? Select <strong>2</strong> to see the second derivative, a horizontal line at 2.</p>
-    </article>
-
-    <section class="jet-grid" aria-labelledby="ad">
-      <div class="jet-pane source-pane">
+      <h2 class="doc-line heading" id="ad">The slope of a curve</h2>
+      <p class="doc-line">Read <code>show der f X</code> from right to left. First expand the square, then differentiate it with <code>der</code>, then use <code>show</code> to write the result in mathematical notation.</p>
+      <div class="doc-line code">show f X</div>
+      <div class="doc-line code">show der f X</div>
+      <p class="doc-line">The slope is 2𝑥 − 2/3. Use <code>peval</code> to evaluate it at 1/3, where the orange line crosses zero and the blue curve reaches its minimum.</p>
+      <div class="doc-line code">(der f X) peval 1/3</div>
+      <p class="doc-line">Select <strong>2</strong> to add the second derivative. Then try <code>(X^3)-3*X</code> in <strong>Plot</strong> and set <strong>Min x</strong> to −2. Where does the slope change sign?</p>
+      <section class="jet-plot" contenteditable="false" aria-labelledby="ad">
         <div class="jet-pane-head">
-          <label for="source">AVM</label>
-          <div class="tool-actions">
-            <span id="status" class="jet-mode" role="status">Loading...</span>
-            <button id="run" class="primary" disabled>Run</button>
-            <button id="clear" type="button">Clear</button>
+          <h3>Graph</h3>
+          <div class="jet-chart-meta">
+            <span id="chart-mode" class="jet-mode">series</span>
+            <div id="legend" class="jet-legend" aria-label="Chart series"></div>
           </div>
         </div>
-
-        <textarea id="source" class="jet-source" spellcheck="false" autocomplete="off" autocapitalize="off">x: series[0;0 1]
-f: (x-1/3)^2</textarea>
-
+        <div class="jet-canvas-wrap">
+          <canvas id="jet-chart" width="1200" height="560" aria-label="Function and selected derivatives" aria-describedby="output"></canvas>
+        </div>
         <div class="jet-controls" aria-label="Chart inputs">
           <label class="jet-field wide">
             <span>Plot</span>
-            <input id="target" type="text" spellcheck="false" autocomplete="off" placeholder="last value" />
+            <input id="target" type="text" spellcheck="false" autocomplete="off" value="f X" placeholder="f X" />
           </label>
 
           <label class="jet-field">
@@ -127,24 +93,38 @@ f: (x-1/3)^2</textarea>
             <button type="button" data-depth="3">3</button>
           </div>
         </div>
-
         <pre id="output" class="jet-output" aria-live="polite"></pre>
-      </div>
+      </section>
 
-      <div class="jet-pane chart-pane">
-        <div class="jet-pane-head">
-          <h3>Graph</h3>
-          <div class="jet-chart-meta">
-            <span id="chart-mode" class="jet-mode">formal</span>
-            <div id="legend" class="jet-legend" aria-label="Chart series"></div>
-          </div>
-        </div>
-        <div class="jet-canvas-wrap">
-          <canvas id="jet-chart" width="1200" height="560" aria-label="Function and selected derivatives" aria-describedby="output"></canvas>
-        </div>
-      </div>
-    </section>
+      <h2 class="doc-line heading">Successive derivatives</h2>
+      <p class="doc-line">The trace adverb <code>↬</code> keeps the starting value and each successive result. Apply <code>der</code> three times to see the parabola, its slope, its constant second derivative and finally zero.</p>
+      <div class="doc-line code">show 3 der↬ f X</div>
+      <p class="doc-line">For a polynomial, you can let <code>↻</code> keep going until the result stops changing. Type <code>p&gt;</code> for <code>↬</code> or <code>o&gt;</code> for <code>↻</code>.</p>
+      <div class="doc-line code">show der↻ (X-1)^3</div>
+
+      <h2 class="doc-line heading">At a single point</h2>
+      <p class="doc-line">To look near 1, give the function <code>1+X</code>. Now 𝑥 measures the distance from 1. The constant term is the height at 1 and the coefficient of 𝑥 is the slope there.</p>
+      <div class="doc-line code">show f 1+X</div>
+      <p class="doc-line">The verb <code>std</code> extracts the constant term. Use <code>std'</code> to take it from each entry in the trace. Each line below gives the height, slope and second derivative at one point.</p>
+      <div class="doc-line code">std' 2 der↬ f 1+X</div>
+      <div class="doc-line code">std' 2 der↬ f 1/3+X</div>
+      <p class="doc-line">At 1/3 the height and slope are both zero. The second derivative is still 2. Enter <code>f</code> alone in <strong>Plot</strong> to run this calculation at every sample point.</p>
+
+      <h2 class="doc-line heading">Scratch</h2>
+      <p class="doc-line note">Run the first line, then enter <code>g</code> in <strong>Plot</strong>. Try your own expressions here, too.</p>
+      <div class="doc-line code">g: ((X-1/2)^4)+(X*X)+1/3</div>
+      <div class="doc-line code">show der g</div>
+      <div class="doc-line code">help</div>
+    </div>
   </main>
+
+  <footer class="repl-dock">
+    <div id="status" class="repl-status" role="status">Loading...</div>
+    <div class="repl-actions" role="group" aria-label="Notebook controls">
+      <button id="clear" type="button" aria-label="Clear output">Clear</button>
+      <button id="run" type="button" disabled>Run</button>
+    </div>
+  </footer>
 
   <script type="module" src="./jets.js"></script>
 </body>
